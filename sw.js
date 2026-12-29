@@ -1,4 +1,5 @@
-const C='mma-vanderlei-v6-escolha-som';const A=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','avatar-vanderlei-mma.png','pose-guarda.png','pose-soco.png','pose-chute.png','pose-defesa.png','pose-joelhada.png','pose-vitoria.png','oponente-guarda.png','oponente-soco.png','oponente-chute.png','oponente-defesa.png','oponente-joelhada.png','oponente-vitoria.png'];
+const C='mma-vanderlei-v7-10-oponentes';
+const A=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','avatar-vanderlei-mma.png','pose-guarda.png','pose-soco.png','pose-chute.png','pose-defesa.png','pose-joelhada.png','pose-vitoria.png','oponente-brutus.png','oponente-ninja.png','oponente-boxeador.png','oponente-capoeira.png','oponente-mestre-kung.png','oponente-luna.png','oponente-punk.png','oponente-sumo.png','oponente-robo.png','oponente-chefao.png','musica-vanderlei-campeao-loop.mp3'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{let copia=r.clone();caches.open(C).then(c=>c.put(e.request,copia));return r}).catch(()=>caches.match(e.request)))});
