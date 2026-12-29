@@ -14,6 +14,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #inicio img{height:min(46vh,420px);filter:drop-shadow(0 18px 24px #000)}h1{margin:2px;font-size:clamp(28px,7vw,54px);color:#f5c542;text-shadow:0 3px 0 #6b3b00}#inicio p{margin:6px;font-weight:700}
 button{border:0;border-radius:16px;color:#071126;background:linear-gradient(#ffe58a,#f5a623);font-weight:1000;box-shadow:0 5px 0 #7a4a00,0 10px 20px #0008;cursor:pointer}button:active{transform:translateY(3px);box-shadow:0 2px 0 #7a4a00}
 #lutar{font-size:26px;padding:15px 34px;margin-top:10px}
+#fases{display:grid;grid-template-columns:repeat(3,minmax(92px,1fr));gap:8px;width:min(620px,96vw);margin-top:8px}
+#fases button{padding:10px 4px;font-size:14px;background:linear-gradient(#3b2a63,#160b2e);color:#fff;border:2px solid #f5c542}
+#fases button.sel{background:linear-gradient(#ffe58a,#ff8a00);color:#071126}
+#fases button:disabled{opacity:.45;filter:grayscale(1)}
+#inicio{overflow-y:auto;justify-content:flex-start;padding-top:10px}#inicio img{height:min(30vh,300px)}
 #controles{display:grid;grid-template-columns:1fr 1.25fr;gap:8px;padding:8px;background:#071126f2;z-index:3}
 .grupo{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.grupo button{min-height:58px;font-size:clamp(13px,3.5vw,18px);padding:5px}
 .grupo.ataque button{background:linear-gradient(#fff0a6,#ff8a00)}.grupo button.defesa{background:linear-gradient(#bdefff,#2299dd);color:#fff}
@@ -25,7 +30,7 @@ button{border:0;border-radius:16px;color:#071126;background:linear-gradient(#ffe
 <div class="dir"><div class="nome"><span id="vitorias2"></span> DESAFIANTE</div><div class="barra"><div class="vida" id="vida2"></div></div><div class="fôlego"><i id="folego2"></i></div></div></header>
 <main id="palco"><canvas id="jogo"></canvas><div id="aviso"></div>
 <div id="topo"><button id="som" aria-label="Som">🔊</button><button id="pausa">⏸</button><button id="instalar" hidden>INSTALAR</button></div>
-<section id="inicio"><img src="avatar-vanderlei-mma.png" alt="Avatar do Vanderlei lutador de MMA"><h1>JOGO DE LUTA<br>DO VANDERLEI</h1><p>Arcade de rua: soco, chute, especial de energia, defesa e pulo. Vença 2 rounds!</p><button id="lutar">🥊 LUTAR</button></section>
+<section id="inicio"><img src="avatar-vanderlei-mma.png" alt="Avatar do Vanderlei lutador de MMA"><h1>JOGO DE LUTA<br>DO VANDERLEI</h1><p>Escolha a fase. Vença 2 rounds para liberar o próximo oponente. Chefão final na fase 6!</p><div id="fases"></div><button id="lutar">🥊 LUTAR</button></section>
 </main>
 <nav id="controles"><div class="grupo"><button data-k="esq">◀<br>VOLTAR</button><button data-k="dir">▶<br>AVANÇAR</button><button data-k="pulo">⬆<br>PULAR</button></div>
 <div class="grupo ataque"><button data-k="soco">👊<br>SOCO</button><button data-k="chute">🦵<br>CHUTE</button><button data-k="joelhada">💥<br>JOELHADA</button><button class="defesa" data-k="defesa">🛡<br>DEFESA</button><button data-k="especial">🔥<br>ESPECIAL</button><button data-k="reiniciar">↻<br>REINICIAR</button></div></nav>
@@ -36,50 +41,58 @@ const nomes=['guarda','soco','chute','defesa','joelhada','vitoria'],imgs={p:{},e
 nomes.forEach(n=>{imgs.p[n]=new Image();imgs.p[n].src='pose-'+n+'.png';imgs.e[n]=new Image();imgs.e[n].src='oponente-'+n+'.png'});
 let audio,somLigado=true;function beep(f,d=.09,type='square',v=.12){if(!somLigado)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(35,f*.45),audio.currentTime+d);g.gain.setValueAtTime(v,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
 function novo(x,dir){return{x,y:0,vy:0,dir,vida:100,folego:100,pose:'guarda',acao:0,cool:0,defendendo:false,flash:0,combo:0}}
+const FASES=[
+{nome:'DESAFIANTE',vida:100,vel:150,agress:.55,dano:1,hue:0,escala:1,ceu:['#2b1055','#b83a5e','#ff9e4f'],placas:['ACADEMIA','BAR DO ZÉ']},
+{nome:'BRUTUS',vida:120,vel:165,agress:.75,dano:1.15,hue:70,escala:1.05,ceu:['#062b2b','#0e7c66','#b7f34d'],placas:['OFICINA','MERCADO']},
+{nome:'NINJA DA RUA',vida:115,vel:215,agress:.95,dano:1.2,hue:150,escala:.97,ceu:['#050b2e','#123a8f','#35c7ff'],placas:['DOJÔ','LANCHES']},
+{nome:'LUTADOR X',vida:140,vel:190,agress:1.1,dano:1.35,hue:220,escala:1.08,ceu:['#2e0505','#8f1212','#ffcf3f'],placas:['ARENA X','PIZZARIA']},
+{nome:'MESTRE KUNG',vida:155,vel:230,agress:1.3,dano:1.5,hue:290,escala:1.02,ceu:['#1d0530','#6a1b9a','#ff2e88'],placas:['TEMPLO','CHÁ GELADO']},
+{nome:'👑 CHEFÃO FINAL',vida:220,vel:245,agress:1.65,dano:1.8,hue:330,escala:1.22,ceu:['#000000','#4a0000','#ff3b30'],placas:['⚠ CHEFÃO ⚠','ÚLTIMA FASE']}];
+let faseAtual=0,desbloqueadas=Math.min(6,Math.max(1,+localStorage.getItem('luta-desbloqueadas')||1));
 let p,e,round=1,tempo=60,pontos=0,vitP=0,vitE=0,rodando=false,pausado=false,fim=false,ultimo=0,acum=0,shake=0,particulas=[],projeteis=[],teclas={};
-function posicoes(){p=novo(W*.28,1);e=novo(W*.72,-1)}
+function posicoes(){p=novo(W*.28,1);e=novo(W*.72,-1);e.vida=e.vidaMax=FASES[faseAtual].vida;p.vidaMax=100;document.querySelector('.dir .nome').innerHTML='<span id="vitorias2"></span> '+FASES[faseAtual].nome}
 function aviso(t,ms=1100){let a=document.getElementById('aviso');a.textContent=t;setTimeout(()=>{if(a.textContent===t)a.textContent=''},ms)}
 function iniciar(){resize();round=1;pontos=0;vitP=0;vitE=0;fim=false;document.getElementById('inicio').style.display='none';novoRound();rodando=true;pausado=false;beep(180,.25,'sawtooth',.16);setTimeout(()=>beep(520,.18,'square',.14),220)}
 function novoRound(){posicoes();tempo=60;acum=0;aviso('ROUND '+round,900);setTimeout(()=>aviso('LUTEM!',800),950);atualizar()}
-function atualizar(){vida1.style.width=Math.max(0,p.vida)+'%';vida2.style.width=Math.max(0,e.vida)+'%';folego1.style.width=p.folego+'%';folego2.style.width=e.folego+'%';document.getElementById('round').textContent=round;document.getElementById('tempo').textContent=Math.ceil(tempo);document.getElementById('pontos').textContent=pontos;vitorias1.textContent='★'.repeat(vitP);vitorias2.textContent='★'.repeat(vitE)}
+function atualizar(){vida1.style.width=Math.max(0,p.vida/p.vidaMax*100)+'%';vida2.style.width=Math.max(0,e.vida/e.vidaMax*100)+'%';folego1.style.width=p.folego+'%';folego2.style.width=e.folego+'%';document.getElementById('round').textContent=round;document.getElementById('tempo').textContent=Math.ceil(tempo);document.getElementById('pontos').textContent=pontos;vitorias1.textContent='★'.repeat(vitP);let v2=document.getElementById('vitorias2');if(v2)v2.textContent='★'.repeat(vitE)}
 function atacar(a,tipo){if(!rodando||pausado||fim||a.cool>0)return;let d={soco:[7,95,.32,8],chute:[12,125,.48,16],joelhada:[16,105,.58,24],especial:[22,145,.7,45]}[tipo];if(!d||a.folego<d[3]){if(a===p)aviso('SEM FÔLEGO!',500);return}
 a.folego-=d[3];a.pose=tipo==='especial'?'joelhada':tipo;a.acao=d[2];a.cool=d[2]+.12;if(tipo==='joelhada'||tipo==='especial'){a.vy=-520}
 let o=a===p?e:p,dist=Math.abs(o.x-a.x),altura=Math.abs(o.y-a.y);beep(tipo==='soco'?220:140,.12,'sawtooth',.13);if(tipo==='especial'){projeteis.push({x:a.x+a.dir*70,y:chao-210+a.y,dir:a.dir,dono:a});aviso(a===p?'ESPECIAL DE ENERGIA!':'',600);return}
-setTimeout(()=>{if(!rodando||fim)return;if(dist<d[1]+55&&altura<130){let dano=d[0];if(o.defendendo){dano=Math.ceil(dano*.18);beep(700,.08,'square',.1);if(a===p){pontos+=15;aviso('DEFENDIDO!',450)}}else{beep(75,.18,'square',.2);shake=8;o.flash=.18;o.x+=a.dir*18;if(a===p){p.combo++;pontos+=dano*10+p.combo*25;if(p.combo>1)aviso('COMBO x'+p.combo+'!',650)}}
+setTimeout(()=>{if(!rodando||fim)return;if(dist<d[1]+55&&altura<130){let dano=Math.round(d[0]*(a===e?FASES[faseAtual].dano:1));if(o.defendendo){dano=Math.ceil(dano*.18);beep(700,.08,'square',.1);if(a===p){pontos+=15;aviso('DEFENDIDO!',450)}}else{beep(75,.18,'square',.2);shake=8;o.flash=.18;o.x+=a.dir*18;if(a===p){p.combo++;pontos+=dano*10+p.combo*25;if(p.combo>1)aviso('COMBO x'+p.combo+'!',650)}}
 o.vida-=dano;explodir(o.x,chao-190+o.y,o.defendendo?'#7ee7ff':'#ffd23f');atualizar();if(o.vida<=0)terminarRound(a)}else if(a===p)p.combo=0},110)}
 function explodir(x,y,cor){for(let i=0;i<22;i++)particulas.push({x,y,vx:(Math.random()-.5)*420,vy:(Math.random()-.7)*420,vida:.55,cor})}
 function terminarRound(vencedor){if(fim)return;if(vencedor===p){vitP++;pontos+=500;p.pose='vitoria';aviso('K.O.! VANDERLEI VENCEU!',1800);beep(660,.4,'triangle',.18)}else{vitE++;e.pose='vitoria';aviso('K.O.! DESAFIANTE VENCEU',1800)}
-atualizar();if(vitP>=2||vitE>=2){fim=true;setTimeout(()=>{aviso(vitP>=2?'🏆 CAMPEÃO VANDERLEI!':'DERROTA — TENTE DE NOVO',3500);document.getElementById('inicio').style.display='flex';document.getElementById('lutar').textContent='↻ LUTAR DE NOVO'},1900)}
+atualizar();if(vitP>=2||vitE>=2){fim=true;if(vitP>=2&&faseAtual+1<6&&desbloqueadas<faseAtual+2){desbloqueadas=faseAtual+2;localStorage.setItem('luta-desbloqueadas',desbloqueadas)}montarFases();setTimeout(()=>{aviso(vitP>=2?(faseAtual===5?'👑 VOCÊ VENCEU O CHEFÃO! CAMPEÃO!':'🏆 FASE LIBERADA: '+FASES[faseAtual+1].nome):'DERROTA — TENTE DE NOVO',3500);document.getElementById('inicio').style.display='flex';document.getElementById('lutar').textContent='↻ LUTAR DE NOVO'},1900)}
 else setTimeout(()=>{round++;novoRound()},2000)}
 function ia(dt){if(e.acao>0||fim)return;let dist=p.x-e.x,ad=Math.abs(dist);e.defendendo=false;
-if(ad>150)e.x+=Math.sign(dist)*150*dt;else if(ad<72)e.x-=Math.sign(dist)*95*dt;
-let chance=dt*(.55+round*.18);if(Math.random()<chance){let r=Math.random();if(r<.42)atacar(e,'soco');else if(r<.72)atacar(e,'chute');else if(r<.86)atacar(e,'joelhada');else{e.defendendo=true;e.pose='defesa';e.acao=.45;e.cool=.55}}
+if(ad>150)e.x+=Math.sign(dist)*FASES[faseAtual].vel*dt;else if(ad<72)e.x-=Math.sign(dist)*95*dt;
+let chance=dt*(FASES[faseAtual].agress+round*.15);if(Math.random()<chance){let r=Math.random();if(r<.42)atacar(e,'soco');else if(r<.72)atacar(e,'chute');else if(r<.86)atacar(e,faseAtual>=4&&e.folego>=45?'especial':'joelhada');else{e.defendendo=true;e.pose='defesa';e.acao=.45;e.cool=.55}}
 if(Math.random()<dt*.18&&e.y===0)e.vy=-500}
 function passo(a,dt){a.cool=Math.max(0,a.cool-dt);a.flash=Math.max(0,a.flash-dt);a.folego=Math.min(100,a.folego+dt*13);
 if(a.acao>0){a.acao-=dt;if(a.acao<=0&&!fim){a.pose='guarda';a.defendendo=false}}
 if(a.y<0||a.vy<0){a.y+=a.vy*dt;a.vy+=1500*dt;if(a.y>=0){a.y=0;a.vy=0}}}
-function desenharFundo(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2b1055');g.addColorStop(.45,'#b83a5e');g.addColorStop(.72,'#ff9e4f');g.addColorStop(1,'#241432');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+function desenharFundo(){let g=ctx.createLinearGradient(0,0,0,H);let F=FASES[faseAtual];g.addColorStop(0,F.ceu[0]);g.addColorStop(.45,F.ceu[1]);g.addColorStop(.72,F.ceu[2]);g.addColorStop(1,'#241432');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
 ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(W*.78,H*.22,Math.min(W,H)*.09,0,7);ctx.fill();
 for(let i=0;i<9;i++){let bw=W/7,bx=i*bw-W*.06,bh=H*(.34+((i*37)%23)/100),by=chao-bh;ctx.fillStyle=i%2?'#1c1433':'#281a45';ctx.fillRect(bx,by,bw-8,bh);
 ctx.fillStyle='#ffe58a';for(let r=0;r<6;r++)for(let c=0;c<3;c++)if((i+r+c)%3)ctx.fillRect(bx+12+c*bw/3.4,by+16+r*bh/7,10,13)}
 ctx.font='1000 '+Math.max(15,W*.028)+'px Arial';ctx.textAlign='center';
-ctx.fillStyle='#00e5ff';ctx.shadowColor='#00e5ff';ctx.shadowBlur=16;ctx.fillText('ACADEMIA',W*.16,chao-H*.34);
-ctx.fillStyle='#ff2e88';ctx.shadowColor='#ff2e88';ctx.fillText('BAR DO ZÉ',W*.84,chao-H*.30);ctx.shadowBlur=0;
+ctx.fillStyle='#00e5ff';ctx.shadowColor='#00e5ff';ctx.shadowBlur=16;ctx.fillText(F.placas[0],W*.16,chao-H*.34);
+ctx.fillStyle='#ff2e88';ctx.shadowColor='#ff2e88';ctx.fillText(F.placas[1],W*.84,chao-H*.30);ctx.shadowBlur=0;
 ctx.fillStyle='#120a24';for(let i=0;i<26;i++){let x=i*W/25,y=chao-42-Math.abs(Math.sin(i*2.1+performance.now()/300))*8;ctx.beginPath();ctx.arc(x,y,13,0,7);ctx.fill();ctx.fillRect(x-13,y+8,26,42)}
 ctx.fillStyle='#2e2a3a';ctx.fillRect(0,chao,W,H-chao);ctx.fillStyle='#453f57';ctx.fillRect(0,chao,W,8);
 ctx.strokeStyle='#f5c54299';ctx.lineWidth=4;ctx.setLineDash([34,24]);ctx.beginPath();ctx.moveTo(0,chao+Math.max(28,H*.07));ctx.lineTo(W,chao+Math.max(28,H*.07));ctx.stroke();ctx.setLineDash([]);
 ctx.fillStyle='#ffffff18';ctx.font='1000 '+Math.max(30,W*.065)+'px Impact,Arial';ctx.fillText('VANDERLEI',W/2,chao+Math.max(48,H*.11))}
 function desenharLutador(a,conjunto){let img=conjunto[a.pose]||conjunto.guarda;if(!img.complete||!img.naturalWidth)return;
-let altura=Math.min(H*.68,430),largura=altura*img.naturalWidth/img.naturalHeight,bob=(a.pose==='guarda'&&a.y===0)?Math.sin(performance.now()/180+(a===e?2:0))*5:0;
+let altura=Math.min(H*.68,430)*(a===e?FASES[faseAtual].escala:1),largura=altura*img.naturalWidth/img.naturalHeight,bob=(a.pose==='guarda'&&a.y===0)?Math.sin(performance.now()/180+(a===e?2:0))*5:0;
 ctx.save();ctx.translate(a.x+(shake?(Math.random()-.5)*shake:0),chao+a.y+bob);ctx.scale(a.dir,1);
 ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,8,largura*.34,14,0,0,7);ctx.fill();
-if(a.flash>0)ctx.filter='brightness(2.2) saturate(.4)';ctx.drawImage(img,-largura/2,-altura,largura,altura);ctx.restore()}
+ctx.filter=(a===e?'hue-rotate('+FASES[faseAtual].hue+'deg) ':'')+(a.flash>0?'brightness(2.2)':'');ctx.drawImage(img,-largura/2,-altura,largura,altura);ctx.restore()}
 function loop(t){requestAnimationFrame(loop);let dt=Math.min(.033,(t-ultimo)/1000||0);ultimo=t;if(!W)resize();
 if(rodando&&!pausado&&!fim){acum+=dt;if(acum>=1){tempo-=Math.floor(acum);acum%=1;if(tempo<=0){terminarRound(p.vida>=e.vida?p:e)}}
 let vel=285*dt;if(teclas.esq)p.x-=vel;if(teclas.dir)p.x+=vel;p.defendendo=!!teclas.defesa;if(p.defendendo&&p.acao<=0)p.pose='defesa';else if(p.pose==='defesa'&&p.acao<=0)p.pose='guarda';
 p.x=Math.max(55,Math.min(W-55,p.x));e.x=Math.max(55,Math.min(W-55,e.x));ia(dt);passo(p,dt);passo(e,dt);atualizar()}
 desenharFundo();if(p){desenharLutador(e,imgs.e);desenharLutador(p,imgs.p)}
-projeteis=projeteis.filter(q=>q.x>-60&&q.x<W+60);projeteis.forEach(q=>{q.x+=q.dir*620*dt;let alvo=q.dono===p?e:p;if(Math.abs(q.x-alvo.x)<55&&Math.abs((chao-210+alvo.y)-q.y)<150){let dano=alvo.defendendo?4:22;alvo.vida-=dano;alvo.flash=.2;shake=10;explodir(q.x,q.y,'#35c7ff');beep(90,.25,'sawtooth',.2);if(q.dono===p){pontos+=220;p.combo++;aviso('ESPECIAL ACERTOU! COMBO x'+p.combo,800)}q.x=-999;atualizar();if(alvo.vida<=0)terminarRound(q.dono)}
+projeteis=projeteis.filter(q=>q.x>-60&&q.x<W+60);projeteis.forEach(q=>{q.x+=q.dir*620*dt;let alvo=q.dono===p?e:p;if(Math.abs(q.x-alvo.x)<55&&Math.abs((chao-210+alvo.y)-q.y)<150){let dano=Math.round((alvo.defendendo?4:22)*(q.dono===e?FASES[faseAtual].dano:1));alvo.vida-=dano;alvo.flash=.2;shake=10;explodir(q.x,q.y,'#35c7ff');beep(90,.25,'sawtooth',.2);if(q.dono===p){pontos+=220;p.combo++;aviso('ESPECIAL ACERTOU! COMBO x'+p.combo,800)}q.x=-999;atualizar();if(alvo.vida<=0)terminarRound(q.dono)}
 let pg=ctx.createRadialGradient(q.x,q.y,2,q.x,q.y,42);pg.addColorStop(0,'#fff');pg.addColorStop(.35,'#35c7ff');pg.addColorStop(1,'#0033ff00');ctx.fillStyle=pg;ctx.beginPath();ctx.arc(q.x,q.y,42,0,7);ctx.fill()});
 particulas=particulas.filter(q=>q.vida>0);particulas.forEach(q=>{q.vida-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=700*dt;ctx.fillStyle=q.cor;ctx.beginPath();ctx.arc(q.x,q.y,4,0,7);ctx.fill()});shake=Math.max(0,shake-dt*28)}
 resize();posicoes();atualizar();requestAnimationFrame(loop);
@@ -90,6 +103,8 @@ else if(k==='reiniciar')iniciar()}
 document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',ev=>{ev.preventDefault();b.setPointerCapture(ev.pointerId);acao(k,true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>acao(k,false)))});
 addEventListener('keydown',ev=>{let m={ArrowLeft:'esq',ArrowRight:'dir',ArrowUp:'pulo',a:'soco',s:'chute',d:'joelhada',f:'defesa',g:'especial'}[ev.key];if(m)acao(m,true)});
 addEventListener('keyup',ev=>{let m={ArrowLeft:'esq',ArrowRight:'dir',f:'defesa'}[ev.key];if(m)acao(m,false)});
+function montarFases(){let box=document.getElementById('fases');box.innerHTML='';FASES.forEach((f,i)=>{let b=document.createElement('button');b.innerHTML=(i<desbloqueadas?'':'🔒 ')+'FASE '+(i+1)+'<br>'+f.nome;b.disabled=i>=desbloqueadas;b.className=i===faseAtual?'sel':'';b.onclick=()=>{faseAtual=i;montarFases();posicoes();atualizar();beep(520,.08)};box.appendChild(b)})}
+montarFases();
 document.getElementById('lutar').onclick=iniciar;
 document.getElementById('pausa').onclick=function(){pausado=!pausado;this.textContent=pausado?'▶':'⏸';aviso(pausado?'PAUSADO':'LUTEM!',700)};
 document.getElementById('som').onclick=function(){somLigado=!somLigado;this.textContent=somLigado?'🔊':'🔇'};
